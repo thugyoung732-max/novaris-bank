@@ -21,53 +21,75 @@ async function adminScope() {
 }
 
 export async function signup(_: ActionResult, form: FormData): Promise<ActionResult> {
-  const parsed = z.object({ displayName:z.string().min(2).max(40), username:z.string().min(3).max(20).regex(/^[a-zA-Z0-9_@]+$/), email:z.string().email(), password:z.string().min(8).max(72), adminCode:z.string().max(32).optional() }).safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { ok:false, message:"Use a valid email, 3+ character username, and 8+ character password." };
+  const parsed = z.object({
+    displayName: z.string().min(2).max(40),
+    username: z.string().min(3).max(20).regex(/^[a-zA-Z0-9_@]+$/),
+    email: z.string().email(),
+    password: z.string().min(8).max(72),
+  }).safeParse(Object.fromEntries(form));
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Use a valid email, 3+ character username, and 8+ character password.",
+    };
+  }
+
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-  const adminCode = parsed.data.adminCode?.trim().toUpperCase();
-  const legacy = await ensureIsolation();
-  // Serialize registration so two simultaneous sign-ups can never both elect
-  // themselves as the first administrator: the advisory lock is held for the
-  // whole transaction and released automatically on commit/rollback.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const user = await db.$transaction(async (tx) => {
-        await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtext('payse-first-admin'))");
-        let managedById: string | undefined;
-        let organizationId = legacy.id;
-        if (adminCode) {
-          const admin = await tx.user.findFirst({ where: { adminCode, isAdmin: true }, select: { id: true, organizationId: true } });
-          if (admin?.organizationId) { managedById = admin.id; organizationId = admin.organizationId; }
-        }
-        // The first successfully registered account becomes the administrator.
-        // Once any administrator exists, every later sign-up stays a regular
-        // user; nothing is ever auto-promoted afterwards.
-        const adminExists = await tx.user.count({ where: { isAdmin: true } });
-        const isAdmin = !managedById && adminExists === 0;
-        return tx.user.create({ data:{
+
+  try {
+    const user = await db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        "SELECT pg_advisory_xact_lock(hashtext('payse-first-admin'))"
+      );
+
+      const admin = await tx.user.findFirst({
+        where: { isAdmin: true },
+        select: { id: true, organizationId: true },
+      });
+
+      if (!admin?.organizationId) {
+        throw new Error("ADMIN_WORKSPACE_NOT_FOUND");
+      }
+
+      return tx.user.create({
+        data: {
           displayName: parsed.data.displayName.trim(),
           username: cleanUsername(parsed.data.username),
           email: parsed.data.email.toLowerCase(),
           passwordHash,
           balanceCents: BigInt(0),
-          managedById,
-          organizationId,
-          isAdmin,
-        } });
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      await createSession(user.id); revalidatePath("/");
-      return { ok:true, message: user.isAdmin ? "Wallet created — you are the workspace administrator." : "Wallet created." };
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      // P2034 = serialization/write conflict: retry so the losing racer simply
-      // becomes a regular user instead of seeing a failure.
-      if (code === "P2034" && attempt < 2) continue;
-      return { ok:false, message:"That email or username is already in use." };
-    }
-  }
-  return { ok:false, message:"Could not create your wallet. Please try again." };
-}
+          managedById: admin.id,
+          organizationId: admin.organizationId,
+          isAdmin: false,
+        },
+      });
+    }, {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
 
+    await createSession(user.id);
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message: "Wallet created.",
+    };
+
+  } catch (error) {
+    if (error instanceof Error && error.message === "ADMIN_WORKSPACE_NOT_FOUND") {
+      return {
+        ok: false,
+        message: "Workspace administrator not found. Please contact support.",
+      };
+    }
+
+    return {
+      ok: false,
+      message: "That email or username is already in use.",
+    };
+  }
+}
 export async function login(_:ActionResult, form:FormData):Promise<ActionResult> {
   const identifier=String(form.get("identifier")||"").trim().toLowerCase();
   const user=await db.user.findFirst({where:{OR:[{email:identifier},{username:cleanUsername(identifier)}]}});
