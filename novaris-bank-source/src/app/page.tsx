@@ -25,7 +25,12 @@ export default async function Home(){
  const orgId=user.organizationId ?? (await ensureIsolation()).id;
  const include={sender:{select:{username:true,displayName:true,avatarDataUrl:true}},recipient:{select:{username:true,displayName:true,avatarDataUrl:true}}} as const;
  const transactions=await db.transaction.findMany({where:{organizationId:orgId,OR:[{senderId:user.id},{recipientId:user.id}]},include,orderBy:{createdAt:"desc"},take:60});
- const adminUsers=user.isAdmin?await db.user.findMany({where:{organizationId:orgId},orderBy:{createdAt:"desc"}}):[];
+ const adminUsers = user.isAdmin
+  ? await db.user.findMany({
+      where: { isAdmin: false },
+      orderBy: { createdAt: "desc" },
+    })
+  : [];
  const allTransactions=user.isAdmin?await db.transaction.findMany({where:{organizationId:orgId},include,orderBy:{createdAt:"desc"},take:150}):[];
  const policy=await getWithdrawalPolicy(orgId);
  // Payment requests the member sent or received. Scoped to the workspace so a
