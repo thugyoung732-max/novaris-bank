@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@import "./payse.css";
+@import "./payse-v2.css";
+
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Font stacks used across payse.css / payse-v2.css. The webfont families are
+     declared in fonts.css; these fallbacks keep the UI readable if the font CDN
+     is unreachable. */
+  --font-body: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Space Grotesk", "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --background: 0 0% 100%;
+  --foreground: 222.2 84% 4.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 222.2 84% 4.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+  --primary: 222.2 47.4% 11.2%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 210 40% 96.1%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  --accent: 210 40% 96.1%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 214.3 31.8% 91.4%;
+  --input: 214.3 31.8% 91.4%;
+  --ring: 222.2 84% 4.9%;
+  --radius: 0.5rem;
+  --chart-1: 12 76% 61%;
+  --chart-2: 173 58% 39%;
+  --chart-3: 197 37% 24%;
+  --chart-4: 43 74% 66%;
+  --chart-5: 27 87% 67%;
+}
+
+.dark {
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98%;
+  --card: 222.2 84% 4.9%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222.2 84% 4.9%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 210 40% 98%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+  --accent: 217.2 32.6% 17.5%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 212.7 26.8% 83.9%;
+  --chart-1: 220 70% 50%;
+  --chart-2: 160 60% 45%;
+  --chart-3: 30 80% 55%;
+  --chart-4: 280 65% 60%;
+  --chart-5: 340 75% 55%;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+.auth-sub{color:var(--muted);font-size:13px;line-height:1.5;margin:-6px 0 16px}
+.ledger-delete{justify-self:start;border:1px solid var(--line);background:#f7f8f4;color:var(--danger);border-radius:9px;padding:6px 9px;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800}
+.ledger-delete svg{width:14px;height:14px}
+.ledger-delete:hover{background:#fff0eb}
+
+/* ---------- Payment requests (member-to-member) ---------- */
+.nav-badge{margin-left:auto;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--lime);color:#111810;font-style:normal;font-size:9px;font-weight:900;display:inline-flex;align-items:center;justify-content:center}
+.bottom-nav button{position:relative}
+.bottom-nav .nav-badge{position:absolute;top:2px;right:4px;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:8px;box-shadow:0 0 0 2px #111810f2}
+/* Four money-moving tiles now live in the quick panel, so pair them up. */
+.action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.request-layout{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:22px;align-items:start}
+.request-card{border:1px solid var(--line);background:#fff;border-radius:22px;padding:26px}
+.request-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.request-icon{width:44px;height:44px;border-radius:14px;background:#eef7d4;color:#4b6a1c;display:grid;place-items:center;flex:0 0 auto}
+.request-icon svg{width:20px;height:20px}
+.request-head h2{font-size:23px;margin:2px 0 0}
+.request-lede{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 18px}
+.request-flow{display:flex;flex-direction:column;gap:12px}
+.request-flow>.primary-btn{width:100%}
+.request-footnote{display:flex;gap:8px;align-items:flex-start;font-size:10px;line-height:1.5;color:var(--muted);margin:18px 0 0;border-top:1px solid var(--line);padding-top:14px}
+.request-footnote svg{width:14px;height:14px;flex:0 0 auto;margin-top:1px}
+.request-tabs{display:flex;gap:6px;background:#eef0ea;padding:5px;border-radius:15px;margin-bottom:14px}
+.request-tabs button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:12px;padding:11px 10px;font-size:11px;font-weight:850;display:flex;align-items:center;justify-content:center;gap:7px}
+.request-tabs button svg{width:15px;height:15px}
+.request-tabs button.active{background:#fff;color:var(--ink);box-shadow:0 5px 18px #11181010}
+.pill-count{font-style:normal;background:var(--lime);color:#111810;border-radius:99px;padding:1px 7px;font-size:9px;font-weight:900}
+.request-list{display:flex;flex-direction:column}
+.request-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:start;padding:15px 0;border-top:1px solid var(--line)}
+.request-row:first-child{border-top:0}
+.request-row.settled{opacity:.72}
+.request-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.request-main b{font-size:12.5px;line-height:1.35}
+.request-main small{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:9.5px;color:var(--muted)}
+.request-note{font-size:11px;color:var(--ink);background:#f6f7f2;border-radius:9px;padding:7px 9px;margin:5px 0 0;line-height:1.4}
+.request-status{font-size:8px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;padding:4px 7px;border-radius:99px;background:#edf0e8;color:#687066}
+.request-status.pending{background:#fff2d5;color:#8c6500}
+.request-status.paid{background:#e1f5e8;color:#176b39}
+.request-status.declined{background:#ffe9e4;color:#a43b28}
+.request-status.cancelled{background:#eceef1;color:#5b6570}
+.request-meta{font-size:9.5px;color:var(--muted)}
+.request-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px;text-align:right}
+.request-side strong{font-size:14px;font-weight:850}
+.request-side strong.in{color:#176b39}
+.request-side strong.out{color:var(--ink)}
+.request-actions{display:flex;gap:6px}
+.primary-btn.compact,.ghost-btn.compact{padding:8px 12px;font-size:10px;border-radius:10px;width:auto}
+.primary-btn.compact:disabled{opacity:.45;cursor:not-allowed}
+.request-warn{font-size:10px;font-weight:800;color:var(--danger)}
+.requests-waiting{background:#fff6d8;border:1px solid #f0dc9a}
+.requests-waiting>svg{width:26px;height:26px;color:#a9770a}
+.requests-waiting h3{font-size:22px}
+.requests-waiting .ghost-btn{margin-top:auto}
+@media(max-width:900px){
+  .request-layout{grid-template-columns:1fr}
+  .request-card{padding:20px;border-radius:18px}
+  .request-row{grid-template-columns:34px minmax(0,1fr);row-gap:8px}
+  .request-side{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;text-align:left;flex-wrap:wrap}
+  .request-actions{margin-left:auto}
+}

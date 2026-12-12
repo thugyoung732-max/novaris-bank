@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TransactionKind {
+  TRANSFER
+  DEPOSIT
+  WITHDRAWAL
+  ADMIN_CREDIT
+  RESET
+}
+
+enum TransactionStatus {
+  COMPLETED
+  PENDING
+  FAILED
+}
+
+// A payment request is a member asking another member for money. It stays
+// PENDING until the person being asked pays (which creates a real TRANSFER
+// transaction), declines it, or the requester cancels it.
+enum RequestStatus {
+  PENDING
+  PAID
+  DECLINED
+  CANCELLED
+}
+
+// An Organization (workspace) is the isolation boundary: every user,
+// transaction, deposit code, and setting belongs to exactly one workspace.
+// Independent admins each own a separate workspace and can never observe
+// or mutate another workspace's data.
+model Organization {
+  id               String             @id @default(cuid())
+  slug             String             @unique
+  name             String
+  smartsuppKey     String?
+  // Admin-configured Telegram support contact. When null, users are told no
+  // support link has been set yet instead of getting a broken button.
+  telegramUrl      String?
+  createdAt        DateTime           @default(now())
+  users            User[]
+  transactions     Transaction[]
+  depositCodes     DepositCode[]
+  withdrawalPolicy WithdrawalPolicy[]
+  moneyRequests    MoneyRequest[]
+}
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  username      String        @unique
+  displayName   String
+  passwordHash  String
+  avatarDataUrl String?
+  balanceCents  BigInt        @default(0)
+  // Per-user withdrawal fee override (USD cents). When set, it replaces the
+  // workspace's global withdrawal fee for this user's new withdrawals. `null`
+  // means "use the global policy". `0` means "no fee for this user".
+  withdrawalFeeCents BigInt?
+  isAdmin       Boolean       @default(false)
+  adminCode     String?       @unique
+  managedById   String?
+  organizationId String?
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  manager       User?         @relation("ManagedAccounts", fields: [managedById], references: [id], onDelete: SetNull)
+  managed       User[]        @relation("ManagedAccounts")
+  createdAt     DateTime      @default(now())
+  sent          Transaction[] @relation("SentTransactions")
+  received      Transaction[] @relation("ReceivedTransactions")
+  requestsMade     MoneyRequest[] @relation("RequestedBy")
+  requestsReceived MoneyRequest[] @relation("RequestedFrom")
+
+  @@index([organizationId])
+}
+
+model Transaction {
+  id             String            @id @default(cuid())
+  reference      String            @unique
+  kind           TransactionKind
+  status         TransactionStatus @default(COMPLETED)
+  amountCents    BigInt
+  feeCents       BigInt            @default(0)
+  // Percentage set by an admin on this exact transaction only; NULL means none.
+  withdrawalPercent Int?
+  // Admin switch: when false the percentage is never sent to the customer for
+  // this transaction. The recorded value stays in the administrator's view.
+  showWithdrawalPercent Boolean     @default(true)
+  // One-time authorization code an admin must enter to release a PENDING
+  // withdrawal. Only surfaced to workspace admins; generated at submission.
+  approvalCode   String?
+  note           String?
+  destination    String?
+  senderId       String?
+  recipientId    String?
+  organizationId String?
+  organization   Organization?     @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  sender         User?             @relation("SentTransactions", fields: [senderId], references: [id])
+  recipient      User?             @relation("ReceivedTransactions", fields: [recipientId], references: [id])
+  balanceAfter   BigInt?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([senderId, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([kind, status])
+  @@index([organizationId, createdAt])
+}
+
+model WithdrawalPolicy {
+  id             Int          @id @default(1)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  feeEnabled     Boolean      @default(true)
+  feeMinCents    BigInt       @default(300000)
+  feeMaxCents    BigInt       @default(500000)
+  feeCents       BigInt       @default(10000)
+  // Default withdrawal percentage shown to users and copied onto each new
+  // withdrawal. Changing it never rewrites existing withdrawals.
+  percent        Int          @default(50)
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model DepositCode {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  amountCents    BigInt
+  active         Boolean       @default(true)
+  singleUse      Boolean       @default(true)
+  usedById       String?
+  usedAt         DateTime?
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  createdAt      DateTime      @default(now())
+
+  @@index([active, code])
+  @@index([organizationId])
+}
+
+// A peer-to-peer payment request inside one workspace. Paying it creates a
+// real TRANSFER transaction (transactionId) so the ledger stays the single
+// source of truth for balances.
+model MoneyRequest {
+  id             String        @id @default(cuid())
+  reference      String        @unique
+  amountCents    BigInt
+  note           String?
+  status         RequestStatus @default(PENDING)
+  requesterId    String
+  targetId       String
+  transactionId  String?
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  requester      User          @relation("RequestedBy", fields: [requesterId], references: [id], onDelete: Cascade)
+  target         User          @relation("RequestedFrom", fields: [targetId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  settledAt      DateTime?
+
+  @@index([targetId, status])
+  @@index([requesterId, status])
+  @@index([organizationId, createdAt])
+}
