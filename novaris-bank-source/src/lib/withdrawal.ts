@@ -3,6 +3,7 @@ export type WithdrawalPolicyView = {
   feeMinCents: number;
   feeMaxCents: number;
   feeCents: number;
+  feeName: string;
 };
 
 export const WITHDRAWAL_FEE_DEFAULTS: WithdrawalPolicyView = {
@@ -10,8 +11,8 @@ export const WITHDRAWAL_FEE_DEFAULTS: WithdrawalPolicyView = {
   feeMinCents: 300000,
   feeMaxCents: 500000,
   feeCents: 10000,
+  feeName: "Authorization Code Fee",
 };
-
 export function feeForAmount(amountCents: number, policy: WithdrawalPolicyView): number {
   if (!Number.isFinite(amountCents) || amountCents <= 0) return 0;
   if (!policy.feeEnabled) return 0;
