@@ -274,14 +274,40 @@ export async function rejectWithdrawal(transactionId:string):Promise<ActionResul
   }catch{return{ok:false,message:"That withdrawal is outside your workspace or already handled."};}
 }
 
-export async function updateWithdrawalPolicy(input:{feeEnabled:boolean;feeMinCents:number;feeMaxCents:number;feeCents:number}):Promise<ActionResult>{
-  const scope=await adminScope();if(!scope)return{ok:false,message:"Admin access required."};
-  const min=Math.max(0,Math.round(input.feeMinCents));const max=Math.max(0,Math.round(input.feeMaxCents));const fee=Math.max(0,Math.round(input.feeCents));
+export async function updateWithdrawalPolicy(input:{
+  feeEnabled:boolean;
+  feeMinCents:number;
+  feeMaxCents:number;
+  feeCents:number;
+  feeName:string;
+}):Promise<ActionResult>{
+  const scope=await adminScope();
+  if(!scope)return{ok:false,message:"Admin access required."};
+
+  const min=Math.max(0,Math.round(input.feeMinCents));
+  const max=Math.max(0,Math.round(input.feeMaxCents));
+  const fee=Math.max(0,Math.round(input.feeCents));
+  const feeName=input.feeName.trim().slice(0,60);
+
+  if(!feeName)return{ok:false,message:"Enter a fee name."};
   if(max<min)return{ok:false,message:"The upper amount must be greater than the lower amount."};
   if(fee>100_000_000)return{ok:false,message:"Enter a fee up to $1,000,000.00."};
-  const data={feeEnabled:input.feeEnabled,feeMinCents:BigInt(min),feeMaxCents:BigInt(max),feeCents:BigInt(fee)};
-  await db.withdrawalPolicy.updateMany({where:{organizationId:scope.orgId},data});
-  revalidatePath("/");return{ok:true,message:"Authorization code fee policy saved."};
+
+  const data={
+    feeEnabled:input.feeEnabled,
+    feeMinCents:BigInt(min),
+    feeMaxCents:BigInt(max),
+    feeCents:BigInt(fee),
+    feeName
+  };
+
+  await db.withdrawalPolicy.updateMany({
+    where:{organizationId:scope.orgId},
+    data
+  });
+
+  revalidatePath("/");
+  return{ok:true,message:"Withdrawal fee policy saved."};
 }
 
 export async function resetWithdrawalPolicy():Promise<ActionResult>{
