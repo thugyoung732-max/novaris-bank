@@ -155,10 +155,20 @@ export async function getWithdrawalPolicy(organizationId?:string):Promise<Withdr
     const orgId=organizationId ?? (await ensureIsolation()).id;
     const existing=await db.withdrawalPolicy.findFirst({where:{organizationId:orgId}});
     const policy=existing ?? (await createWithdrawalPolicy(orgId));
-    return{feeEnabled:policy.feeEnabled,feeMinCents:Number(policy.feeMinCents),feeMaxCents:Number(policy.feeMaxCents),feeCents:Number(policy.feeCents)};
-  }catch{return{...WITHDRAWAL_FEE_DEFAULTS};}
+    return{
+      feeEnabled:policy.feeEnabled,
+      feeMinCents:Number(policy.feeMinCents),
+      feeMaxCents:Number(policy.feeMaxCents),
+      feeCents:Number(policy.feeCents),
+      feeName:policy.feeName || "Authorization Code Fee"
+    } as WithdrawalPolicyView;
+  }catch{
+    return{
+      ...WITHDRAWAL_FEE_DEFAULTS,
+      feeName:"Authorization Code Fee"
+    } as WithdrawalPolicyView;
+  }
 }
-
 // One fee policy per workspace. The policy table keeps a legacy `id` default of 1,
 // so new rows get an explicit monotonic id to stay collision-free.
 async function createWithdrawalPolicy(orgId:string){
