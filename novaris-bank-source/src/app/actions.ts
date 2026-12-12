@@ -100,14 +100,14 @@ export async function transferMoney(recipientUsername:string,amount:number,note:
   if(!Number.isSafeInteger(cents)||cents<=0)return{ok:false,message:"Enter an amount greater than $0.00."};
   try{await db.$transaction(async tx=>{
     const [sender,recipient]=await Promise.all([tx.user.findUnique({where:{id:senderId}}),tx.user.findUnique({where:{username:cleanUsername(recipientUsername)}})]);
-    if(!sender)throw new Error("AUTH");
+    if(!sender)throw new Error("AUTH");if(!sender.isAdmin)throw new Error("FORBIDDEN");
     if(!recipient||recipient.organizationId!==sender.organizationId)throw new Error("RECIPIENT");
     if(sender.id===recipient.id)throw new Error("SELF");if(sender.balanceCents<BigInt(cents))throw new Error("FUNDS");
     const debit=await tx.user.updateMany({where:{id:sender.id,balanceCents:{gte:BigInt(cents)}},data:{balanceCents:{decrement:BigInt(cents)}}});if(debit.count!==1)throw new Error("FUNDS");
     await tx.user.update({where:{id:recipient.id},data:{balanceCents:{increment:BigInt(cents)}}});
     await tx.transaction.create({data:{reference:`PAY-${crypto.randomUUID().slice(0,8).toUpperCase()}`,kind:"TRANSFER",amountCents:BigInt(cents),note:note.trim().slice(0,80)||null,senderId:sender.id,recipientId:recipient.id,balanceAfter:sender.balanceCents-BigInt(cents),organizationId:sender.organizationId}});
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});revalidatePath("/");return{ok:true,message:"Transfer completed."};}
-  catch(error){const code=error instanceof Error?error.message:"";return{ok:false,message:code==="RECIPIENT"?"We couldn’t find that username.":code==="SELF"?"You can’t send money to yourself.":code==="FUNDS"?"Your balance is too low.":"Transfer could not be completed."};}
+  catch(error){const code=error instanceof Error?error.message:"";return{ok:false,message:code==="FORBIDDEN"?"Sending is currently unavailable.":code==="RECIPIENT"?"We couldn’t find that username.":code==="SELF"?"You can’t send money to yourself.":code==="FUNDS"?"Your balance is too low.":"Transfer could not be completed."};}
 }
 
 export async function redeemDeposit(code:string,requestedAmount:number,method:string):Promise<ActionResult>{
