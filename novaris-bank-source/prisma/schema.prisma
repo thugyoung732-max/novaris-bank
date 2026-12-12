@@ -86,6 +86,8 @@ model Transaction {
   status         TransactionStatus @default(COMPLETED)
   amountCents    BigInt
   feeCents       BigInt            @default(0)
+feeName   String?
+feeReason String?
   // Percentage set by an admin on this exact transaction only; NULL means none.
   withdrawalPercent Int?
   // Admin switch: when false the percentage is never sent to the customer for
