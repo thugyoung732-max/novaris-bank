@@ -174,4 +174,3 @@ bun install && bun run typecheck && bun run lint && bun run build
 
 The archive contains 40+ source/config/asset files listed above and excludes
 `node_modules`, `.next`, caches, `.git` and all secret values.
-
