@@ -29,8 +29,8 @@
   },
   "private": true,
   "scripts": {
-  "build": "prisma migrate deploy && next build",
-    "db:migrate": "prisma migrate deploy"
+    "build": "prisma migrate deploy && next build",
+    "db:migrate": "prisma migrate deploy",
     "dev": "next dev -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "eslint",
     "postinstall": "prisma generate",
