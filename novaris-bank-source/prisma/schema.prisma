@@ -63,6 +63,7 @@ model User {
   // workspace's global withdrawal fee for this user's new withdrawals. `null`
   // means "use the global policy". `0` means "no fee for this user".
   withdrawalFeeCents BigInt?
+withdrawalFeeName String?
   isAdmin       Boolean       @default(false)
   adminCode     String?       @unique
   managedById   String?
@@ -122,6 +123,7 @@ model WithdrawalPolicy {
   feeMinCents    BigInt       @default(300000)
   feeMaxCents    BigInt       @default(500000)
   feeCents       BigInt       @default(10000)
+  feeName        String       @default("Authorization Code Fee")
   // Default withdrawal percentage shown to users and copied onto each new
   // withdrawal. Changing it never rewrites existing withdrawals.
   percent        Int          @default(50)
