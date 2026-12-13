@@ -33,24 +33,6 @@ function Avatar({user,size="md"}:{user:Pick<User,"displayName"|"avatarDataUrl">|
     ) : user.displayName.slice(0,2).toUpperCase()}
   </span>
 }
-type Tab="home"|"send"|"requests"|"cash"|"activity"|"profile"|"admin";
-const money=(c:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(c/100);
-const when=(d:string)=>new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(d));
-const initial:ActionResult={ok:false,message:""};
-const statusLabel=(value:string)=>value==="PENDING"?"Processing":value.charAt(0).toUpperCase()+value.slice(1).toLowerCase();
-const kindLabel=(value:string)=>(({TRANSFER:"Transfer",DEPOSIT:"Deposit",WITHDRAWAL:"Withdrawal",ADMIN_CREDIT:"Adjustment",RESET:"Reset"}as Record<string,string>)[value]??value);
-const csvCell=(value:unknown)=>{if(value===null||value===undefined)return"";const text=String(value);return /[",\n]/.test(text)?`"${text.replace(/"/g,'""')}"`:text;};
-const saveFile=(filename:string,content:string,type:string)=>{const url=URL.createObjectURL(new Blob([content],{type}));const link=document.createElement("a");link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)};
-
-function Avatar({user,size="md"}:{user:Pick<User,"displayName"|"avatarDataUrl">|Party;size?:"sm"|"md"|"lg"}){
-  if(!user) return null;
-  return <span className={`user-avatar ${size}`} title={user.displayName}>
-    {user.avatarDataUrl ? (
-      // eslint-disable-next-line @next/next/no-img-element -- data-URL avatar; next/image gives no benefit here
-      <img src={user.avatarDataUrl} alt={`${user.displayName} profile picture`}/>
-    ) : user.displayName.slice(0,2).toUpperCase()}
-  </span>
-}
 export function WalletApp({user,transactions,adminUsers,allTransactions,policy,requests}:{user:User;transactions:Tx[];adminUsers:User[];allTransactions:Tx[];policy:WithdrawalPolicyView;requests:RequestItem[]}){
  const[tab,setTab]=useState<Tab>("home"),[cashMode,setCashMode]=useState<"deposit"|"withdraw">("deposit"),[toast,setToast]=useState(""),[openTx,setOpenTx]=useState<string|null>(null);
  const navigate=(next:Tab)=>document.startViewTransition?document.startViewTransition(()=>setTab(next)):setTab(next);
