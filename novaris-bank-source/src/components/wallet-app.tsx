@@ -12,7 +12,7 @@ import{ThemeToggle}from"@/components/theme-toggle";
 import{feeForUser,type WithdrawalPolicyView}from"@/lib/withdrawal";
 import{BANKS}from"@/lib/banks";
 
-type User={id:string;username:string;displayName:string;email:string;avatarDataUrl:string|null;balanceCents:number;withdrawalFeeCents:number|null;isAdmin:boolean;adminCode:string|null;managedById:string|null;organizationId:string;organizationName:string;smartsuppKey:string;telegramUrl:string};
+type User={id:string;username:string;displayName:string;email:string;avatarDataUrl:string|null;balanceCents:number;withdrawalFeeCents:number|null;withdrawalFeeName:string|null;withdrawalFeeReason:string|null;isAdmin:boolean;adminCode:string|null;managedById:string|null;organizationId:string;organizationName:string;smartsuppKey:string;telegramUrl:string};
 type Party={username:string;displayName:string;avatarDataUrl:string|null}|null;
 type Tx={id:string;reference:string;kind:string;status:string;amountCents:number;feeCents:number;withdrawalPercent:number|null;showWithdrawalPercent:boolean;approvalCode:string|null;note:string|null;destination:string|null;senderId:string|null;recipientId:string|null;sender:Party;recipient:Party;balanceAfter:number|null;createdAt:string;updatedAt:string};
 type Tab="home"|"send"|"requests"|"cash"|"activity"|"profile"|"admin";
