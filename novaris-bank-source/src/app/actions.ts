@@ -328,6 +328,7 @@ export async function setUserWithdrawalFee(input:{
   userId:string;
   feeCents:number;
   feeName:string;
+feeReason?:string;
   scope:"future"|"pending"|"both";
   pendingTransactionId?:string;
 }):Promise<ActionResult>{
@@ -377,7 +378,11 @@ export async function setUserWithdrawalFee(input:{
 
         await tx.transaction.update({
           where:{id:wd.id},
-          data:{feeCents:BigInt(fee),feeName}
+          data:{
+  feeCents:BigInt(fee),
+  feeName,
+  feeReason:input.feeReason?.trim().slice(0,200)||null
+}
         });
       }
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
