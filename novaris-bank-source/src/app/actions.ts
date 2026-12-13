@@ -244,7 +244,7 @@ export async function submitWithdrawal(
 
 
   try {
-    await db.$transaction(async (tx) => {
+    const created = await db.$transaction(async (tx) => {
       const user = await tx.user.findUnique({ where: { id: userId } });
       if (!user || user.balanceCents < BigInt(cents)) throw new Error("FUNDS");
 
