@@ -203,13 +203,14 @@ export async function submitWithdrawal(amount:number,destination:string,code:str
   // transaction for history and display, but it is NEVER deducted from the
   // user's balance — only the withdrawal amount is held.
   const overrideCents=me.withdrawalFeeCents==null?null:Number(me.withdrawalFeeCents);
+const overrideName=me.withdrawalFeeName||policy.feeName;
   const feeCents=feeForUser(cents,policy,overrideCents);
   const created:{value?:{id:string;percent:number|null;reference:string}}={};
   try{await db.$transaction(async tx=>{
     const user=await tx.user.findUnique({where:{id:userId}});if(!user||user.balanceCents<BigInt(cents))throw new Error("FUNDS");
     const debit=await tx.user.updateMany({where:{id:userId,balanceCents:{gte:BigInt(cents)}},data:{balanceCents:{decrement:BigInt(cents)}}});if(debit.count!==1)throw new Error("FUNDS");
     // No percentage at submission: the admin adds it later to this exact transaction.
-    const record=await tx.transaction.create({data:{reference:`WDR-${crypto.randomUUID().slice(0,8).toUpperCase()}`,kind:"WITHDRAWAL",status:"PENDING",amountCents:BigInt(cents),feeCents:BigInt(feeCents),withdrawalPercent:null,approvalCode:authCode,senderId:userId,destination:dest,balanceAfter:user.balanceCents-BigInt(cents),note:"Withdrawal request submitted — authorized by admin code",organizationId:orgId}});
+    const record=await tx.transaction.create({data:{reference:`WDR-${crypto.randomUUID().slice(0,8).toUpperCase()}`,kind:"WITHDRAWAL",status:"PENDING",amountCents:BigInt(cents),feeCents:BigInt(feeCents),feeName:overrideName,withdrawalPercent:null,approvalCode:authCode,senderId:userId,destination:dest,balanceAfter:user.balanceCents-BigInt(cents),note:"Withdrawal request submitted — authorized by admin code",organizationId:orgId}});
     created.value={id:record.id,percent:record.withdrawalPercent,reference:record.reference};
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});revalidatePath("/");
   return{ok:true,message:"Withdrawal submitted. Track it in Activity while your administrator releases the payout.",transactionId:created.value?.id,percent:created.value?.percent};}
