@@ -39,7 +39,8 @@ export function TransactionDetailBody({tx,onClose}:{tx:TransactionDetailView;onC
       <div><dt>Reference</dt><dd><code>{tx.reference}</code><button type="button" className="detail-copy" onClick={()=>copy(tx.reference)} aria-label="Copy transaction reference">{copied?<Check/>:<Copy/>}</button></dd></div>
       <div><dt>Type</dt><dd>{kindLabel(tx.kind)}</dd></div>
       <div><dt>Amount</dt><dd>{money(tx.amountCents)}</dd></div>
-      {tx.kind==="WITHDRAWAL"&&tx.feeCents>0&&<div><dt>Authorization code fee (recorded)</dt><dd>{money(tx.feeCents)}</dd></div>}
+     {tx.kind==="WITHDRAWAL"&&tx.feeCents>0&&<div><dt>{tx.feeName||"Authorization Code Fee"} (recorded)</dt><dd>{money(tx.feeCents)}</dd></div>}
+{tx.kind==="WITHDRAWAL"&&tx.feeReason&&<div><dt>Fee reason</dt><dd>{tx.feeReason}</dd></div>}
       <div><dt>Status</dt><dd><span className={`mini-status ${tx.status.toLowerCase()}`}>{statusLabel(tx.status)}</span></dd></div>
       <div><dt>Date and time</dt><dd>{longWhen(tx.createdAt)}</dd></div>
       {tx.sender&&<div><dt>From</dt><dd>@{tx.sender.username} · {tx.sender.displayName}</dd></div>}
