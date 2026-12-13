@@ -187,7 +187,7 @@ export type WithdrawalSubmitResult=ActionResult&{transactionId?:string;percent?:
 
 export async function submitWithdrawal(amount:number,destination:string,code:string):Promise{
 const me=await actor();
-if(!me)return{ok:false,message:“Your session expired.”};
+if(!me)return{ok:false,message:"Your session expired."};
 
 const userId=me.id;
 const cents=centsFrom(amount);
