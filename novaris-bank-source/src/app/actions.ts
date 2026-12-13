@@ -360,11 +360,10 @@ feeReason?:string;
         await tx.user.update({
           where:{id:input.userId},
           data:{
-            withdrawalFeeCents:BigInt(fee),
-            withdrawalFeeName:feeName
-          }
-        });
-      }
+  withdrawalFeeCents:BigInt(fee),
+  withdrawalFeeName:feeName,
+  withdrawalFeeReason:input.feeReason?.trim().slice(0,200)||null
+}
 
       if(applyPending){
         if(!input.pendingTransactionId)throw new Error("PENDING");
