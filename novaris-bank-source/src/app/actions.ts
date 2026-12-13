@@ -421,7 +421,7 @@ export async function setUserWithdrawalFee(input: {
   const applyPending = input.scope === "pending" || input.scope === "both";
 
   try {
-    const created = await db.$transaction(async (tx) => {
+    const created = const created = await db.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id: input.userId },
         select: { id: true, organizationId: true },
