@@ -710,7 +710,9 @@ export async function updateTelegramUrl(url:string):Promise<ActionResult>{
 export type TransactionDetailParty={username:string;displayName:string;avatarDataUrl:string|null};
 export type TransactionDetailView={
   id:string;reference:string;kind:string;status:string;
-  amountCents:number;feeCents:number;withdrawalPercent:number|null;
+  amountCents:number;feeCents:number;
+  feeName:string|null;feeReason:string|null;
+  withdrawalPercent:number|null;
   note:string|null;destination:string|null;
   createdAt:string;updatedAt:string;balanceAfter:number|null;
   direction:"in"|"out";
@@ -723,25 +725,33 @@ export async function getTransactionDetail(transactionId:string):Promise<Transac
   const me=await actor();
   if(!me)return{ok:false,message:"Your session expired. Sign in again to view this transaction."};
   if(!transactionId)return{ok:false,message:"No transaction selected."};
+
   type TxWithParties=Prisma.TransactionGetPayload<{include:{
     sender:{select:{username:true;displayName:true;avatarDataUrl:true}};
     recipient:{select:{username:true;displayName:true;avatarDataUrl:true}};
-  }}>;
+  }}>};
+
   let tx:TxWithParties|null=null;
+
   try{
     tx=await db.transaction.findUnique({where:{id:transactionId},include:{
       sender:{select:{username:true,displayName:true,avatarDataUrl:true}},
       recipient:{select:{username:true,displayName:true,avatarDataUrl:true}},
     }});
-  }catch{return{ok:false,message:"Could not load that transaction."};}
+  }catch{
+    return{ok:false,message:"Could not load that transaction."};
+  }
+
   if(!tx)return{ok:false,message:"That transaction could not be found."};
+
   const isParty=tx.senderId===me.id||tx.recipientId===me.id;
   const isWorkspaceAdmin=me.isAdmin&&tx.organizationId!=null&&tx.organizationId===me.organizationId;
+
   if(!isParty&&!isWorkspaceAdmin)return{ok:false,message:"You can only view transactions on your own account."};
-  // A withdrawal only carries a percentage when an admin set one on THAT exact
-  // transaction. Unset or hidden values are never sent to the customer.
+
   const percentVisible=tx.kind==="WITHDRAWAL"&&tx.withdrawalPercent!=null&&(tx.showWithdrawalPercent||isWorkspaceAdmin);
   const outgoing=tx.kind==="WITHDRAWAL"||(tx.kind==="TRANSFER"&&tx.senderId===me.id);
+
   return{ok:true,message:"Transaction loaded.",transaction:{
     id:tx.id,
     reference:tx.reference,
@@ -749,6 +759,8 @@ export async function getTransactionDetail(transactionId:string):Promise<Transac
     status:tx.status,
     amountCents:Number(tx.amountCents),
     feeCents:Number(tx.feeCents),
+    feeName:tx.feeName,
+    feeReason:tx.feeReason,
     withdrawalPercent:percentVisible?tx.withdrawalPercent:null,
     note:tx.note,
     destination:tx.destination,
