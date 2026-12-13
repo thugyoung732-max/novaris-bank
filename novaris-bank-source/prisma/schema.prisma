@@ -64,6 +64,7 @@ model User {
   // means "use the global policy". `0` means "no fee for this user".
   withdrawalFeeCents BigInt?
 withdrawalFeeName String?
+withdrawalFeeReason String?
   isAdmin       Boolean       @default(false)
   adminCode     String?       @unique
   managedById   String?
