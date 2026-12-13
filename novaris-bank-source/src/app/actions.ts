@@ -327,38 +327,68 @@ export async function resetWithdrawalPolicy():Promise<ActionResult>{
 export async function setUserWithdrawalFee(input:{
   userId:string;
   feeCents:number;
+  feeName:string;
   scope:"future"|"pending"|"both";
   pendingTransactionId?:string;
 }):Promise<ActionResult>{
-  const scope=await adminScope();if(!scope)return{ok:false,message:"Admin access required."};
+  const scope=await adminScope();
+  if(!scope)return{ok:false,message:"Admin access required."};
+
   const fee=Math.max(0,Math.round(input.feeCents));
-  if(!Number.isSafeInteger(fee)||fee>100_000_000)return{ok:false,message:"Enter a valid authorization code fee up to $1,000,000.00."};
+  const feeName=input.feeName.trim().slice(0,60);
+
+  if(!feeName)return{ok:false,message:"Enter a fee name."};
+  if(!Number.isSafeInteger(fee)||fee>100_000_000)
+    return{ok:false,message:"Enter a valid fee."};
+
   const applyFuture=input.scope==="future"||input.scope==="both";
   const applyPending=input.scope==="pending"||input.scope==="both";
-  if(!applyFuture&&!applyPending)return{ok:false,message:"Choose whether this authorization code fee applies to future withdrawals, a pending withdrawal, or both."};
+
   try{
     await db.$transaction(async tx=>{
-      const target=await tx.user.findUnique({where:{id:input.userId},select:{id:true,organizationId:true}});
-      if(!target||target.organizationId!==scope.orgId)throw new Error("SCOPE");
+      const target=await tx.user.findUnique({
+        where:{id:input.userId},
+        select:{id:true,organizationId:true}
+      });
+
+      if(!target||target.organizationId!==scope.orgId)
+        throw new Error("SCOPE");
+
       if(applyFuture){
-        await tx.user.update({where:{id:input.userId},data:{withdrawalFeeCents:BigInt(fee)}});
+        await tx.user.update({
+          where:{id:input.userId},
+          data:{
+            withdrawalFeeCents:BigInt(fee),
+            withdrawalFeeName:feeName
+          }
+        });
       }
+
       if(applyPending){
         if(!input.pendingTransactionId)throw new Error("PENDING");
-        const wd=await tx.transaction.findUnique({where:{id:input.pendingTransactionId}});
-        if(!wd||wd.organizationId!==scope.orgId||wd.kind!=="WITHDRAWAL"||wd.status!=="PENDING"||wd.senderId!==input.userId)throw new Error("PENDING");
-        const oldFee=Number(wd.feeCents);
-        await tx.transaction.update({where:{id:wd.id},data:{feeCents:BigInt(fee),note:oldFee!==fee?`Withdrawal request submitted — fee updated from $${(oldFee/100).toFixed(2)} to $${(fee/100).toFixed(2)}`:wd.note}});
+
+        const wd=await tx.transaction.findUnique({
+          where:{id:input.pendingTransactionId}
+        });
+
+        if(!wd||wd.organizationId!==scope.orgId||
+          wd.kind!=="WITHDRAWAL"||wd.status!=="PENDING"||
+          wd.senderId!==input.userId)throw new Error("PENDING");
+
+        await tx.transaction.update({
+          where:{id:wd.id},
+          data:{feeCents:BigInt(fee),feeName}
+        });
       }
     },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+
     revalidatePath("/");
-    return{ok:true,message:applyFuture&&applyPending?`Custom authorization code fee of $${(fee/100).toFixed(2)} saved and applied to the selected pending withdrawal.`:applyFuture?`Custom authorization code fee of $${(fee/100).toFixed(2)} saved for this user’s future withdrawals.`:`Pending authorization code fee updated to $${(fee/100).toFixed(2)}.`};
+    return{ok:true,message:"Custom fee name and amount saved."};
   }catch(error){
     const code=error instanceof Error?error.message:"";
-    return{ok:false,message:code==="SCOPE"?"That account is outside your workspace.":code==="PENDING"?"Select a pending withdrawal that belongs to this user.":code==="FUNDS"?"That user’s balance is too low to cover the higher fee.":"Could not update the withdrawal fee."};
+    return{ok:false,message:code==="SCOPE"?"That account is outside your workspace.":code==="PENDING"?"Select a pending withdrawal belonging to this user.":"Could not update the withdrawal fee."};
   }
 }
-
 // Remove a user's custom future-withdrawal fee so they fall back to the global
 // policy. Historical and pending withdrawals keep their already-snapshotted fee.
 export async function clearUserWithdrawalFee(userId:string):Promise<ActionResult>{
