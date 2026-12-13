@@ -185,36 +185,77 @@ async function createWithdrawalPolicy(orgId:string){
 // the backend just stored (never a possibly stale client-side default).
 export type WithdrawalSubmitResult=ActionResult&{transactionId?:string;percent?:number|null};
 
-export async function submitWithdrawal(amount:number,destination:string,code:string):Promise<WithdrawalSubmitResult>{
-  const me=await actor();
-  if(!me)return{ok:false,message:"Your session expired."};
-  const userId=me.id;const cents=centsFrom(amount);const dest=destination.trim();const authCode=code.trim().toUpperCase();
-  if(!Number.isSafeInteger(cents)||cents<100000)return{ok:false,message:"The minimum withdrawal is $1,000.00."};
-  if(dest.length<4||dest.length>120)return{ok:false,message:"Enter valid destination details."};
-  if(!authCode)return{ok:false,message:"Enter the authorization code you received from support."};
-  const orgId=me.organizationId ?? (await ensureIsolation()).id;
-  // The authorization code is an admin's personal code, shared with the user via
-  // live chat. Any admin in the same workspace can authorize a withdrawal.
-  const authorized=await db.user.findFirst({where:{organizationId:orgId,isAdmin:true,adminCode:authCode},select:{id:true}});
-  if(!authorized)return{ok:false,message:"That authorization code is not valid. Contact support to get the correct code."};
-  const policy=await getWithdrawalPolicy(orgId);
-  // Snapshot the fee now: a per-user override wins outright; otherwise fall back
-  // to the workspace's global policy. This is the exact fee recorded on the
-  // transaction for history and display, but it is NEVER deducted from the
-  // user's balance — only the withdrawal amount is held.
-  const overrideCents=me.withdrawalFeeCents==null?null:Number(me.withdrawalFeeCents);
+export async function submitWithdrawal(amount:number,destination:string,code:string):Promise{
+const me=await actor();
+if(!me)return{ok:false,message:“Your session expired.”};
+
+const userId=me.id;
+const cents=centsFrom(amount);
+const dest=destination.trim();
+const authCode=code.trim().toUpperCase();
+
+if(!Number.isSafeInteger(cents)||cents<100000)return{ok:false,message:“The minimum withdrawal is $1,000.00.”};
+if(dest.length<4||dest.length>120)return{ok:false,message:“Enter valid destination details.”};
+if(!authCode)return{ok:false,message:“Enter the authorization code you received from support.”};
+
+const orgId=me.organizationId ?? (await ensureIsolation()).id;
+
+const authorized=await db.user.findFirst({
+where:{organizationId:orgId,isAdmin:true,adminCode:authCode},
+select:{id:true}
+});
+
+if(!authorized)return{ok:false,message:“That authorization code is not valid. Contact support to get the correct code.”};
+
+const policy=await getWithdrawalPolicy(orgId);
+const overrideCents=me.withdrawalFeeCents==null?null:Number(me.withdrawalFeeCents);
 const overrideName=me.withdrawalFeeName||policy.feeName;
-  const feeCents=feeForUser(cents,policy,overrideCents);
-  const created:{value?:{id:string;percent:number|null;reference:string}}={};
-  try{await db.$transaction(async tx=>{
-    const user=await tx.user.findUnique({where:{id:userId}});if(!user||user.balanceCents<BigInt(cents))throw new Error("FUNDS");
-    const debit=await tx.user.updateMany({where:{id:userId,balanceCents:{gte:BigInt(cents)}},data:{balanceCents:{decrement:BigInt(cents)}}});if(debit.count!==1)throw new Error("FUNDS");
-    // No percentage at submission: the admin adds it later to this exact transaction.
-    const record=await tx.transaction.create({data:{reference:`WDR-${crypto.randomUUID().slice(0,8).toUpperCase()}`,kind:"WITHDRAWAL",status:"PENDING",amountCents:BigInt(cents),feeCents:BigInt(feeCents),feeName:overrideName,withdrawalPercent:null,approvalCode:authCode,senderId:userId,destination:dest,balanceAfter:user.balanceCents-BigInt(cents),note:"Withdrawal request submitted — authorized by admin code",organizationId:orgId}});
-    created.value={id:record.id,percent:record.withdrawalPercent,reference:record.reference};
-  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});revalidatePath("/");
-  return{ok:true,message:"Withdrawal submitted. Track it in Activity while your administrator releases the payout.",transactionId:created.value?.id,percent:created.value?.percent};}
-  catch{return{ok:false,message:"Your balance is too low for this withdrawal."};}
+const overrideReason=me.withdrawalFeeReason?.trim()||null;
+const feeCents=feeForUser(cents,policy,overrideCents);
+
+const created:{value?:{id:string;percent:number|null;reference:string}}={};
+
+try{
+await db.$transaction(async tx=>{
+const user=await tx.user.findUnique({where:{id:userId}});
+if(!user||user.balanceCents<BigInt(cents))throw new Error(“FUNDS”);
+
+  const debit=await tx.user.updateMany({
+    where:{id:userId,balanceCents:{gte:BigInt(cents)}},
+    data:{balanceCents:{decrement:BigInt(cents)}}
+  });
+  if(debit.count!==1)throw new Error("FUNDS");
+  const record=await tx.transaction.create({
+    data:{
+      reference:`WDR-${crypto.randomUUID().slice(0,8).toUpperCase()}`,
+      kind:"WITHDRAWAL",
+      status:"PENDING",
+      amountCents:BigInt(cents),
+      feeCents:BigInt(feeCents),
+      feeName:overrideName,
+      feeReason:overrideReason,
+      withdrawalPercent:null,
+      approvalCode:authCode,
+      senderId:userId,
+      destination:dest,
+      balanceAfter:user.balanceCents-BigInt(cents),
+      note:"Withdrawal request submitted — authorized by admin code",
+      organizationId:orgId
+    }
+  });
+  created.value={id:record.id,percent:record.withdrawalPercent,reference:record.reference};
+},{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+revalidatePath("/");
+return{
+  ok:true,
+  message:"Withdrawal submitted. Track it in Activity while your administrator releases the payout.",
+  transactionId:created.value?.id,
+  percent:created.value?.percent
+};
+
+}catch{
+return{ok:false,message:“Your balance is too low for this withdrawal.”};
+}
 }
 
 // A deposit is a request that stays in Processing until an admin in the same
