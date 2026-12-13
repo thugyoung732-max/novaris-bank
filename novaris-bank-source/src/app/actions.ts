@@ -241,7 +241,7 @@ export async function submitWithdrawal(
   const overrideReason = me.withdrawalFeeReason?.trim() || null;
   const feeCents = feeForUser(cents, policy, overrideCents);
 
-  let created: { id: string; percent: number | null } | null = null;
+
 
   try {
     await db.$transaction(async (tx) => {
@@ -273,7 +273,7 @@ export async function submitWithdrawal(
         },
       });
 
-      created = { id: record.id, percent: record.withdrawalPercent };
+      return { id: record.id, percent: record.withdrawalPercent };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     revalidatePath("/");
@@ -421,7 +421,7 @@ export async function setUserWithdrawalFee(input: {
   const applyPending = input.scope === "pending" || input.scope === "both";
 
   try {
-    await db.$transaction(async (tx) => {
+    const created = await db.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id: input.userId },
         select: { id: true, organizationId: true },
@@ -897,6 +897,8 @@ export type TransactionDetailView={
   status:string;
   amountCents:number;
   feeCents:number;
+feeName: string | null;
+feeReason: string | null;
   withdrawalPercent:number|null;
   note:string|null;
   destination:string|null;
@@ -957,6 +959,8 @@ export async function getTransactionDetail(transactionId:string):Promise<Transac
       status:tx.status,
       amountCents:Number(tx.amountCents),
       feeCents:Number(tx.feeCents),
+feeName:tx.feeName,
+feeReason:tx.feeReason,
       withdrawalPercent:percentVisible?tx.withdrawalPercent:null,
       note:tx.note,
       destination:tx.destination,
